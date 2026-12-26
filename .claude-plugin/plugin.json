@@ -1,0 +1,9 @@
+{
+  "name": "unpipe",
+  "version": "1.1.0",
+  "description": "GitHub Actions and GitLab CI exploit-chain auditor, least-privilege permissions generator, and SHA pinner.",
+  "author": {
+    "name": "Berkan Sal",
+    "url": "https://github.com/Uhudsavasindankacanokcu2"
+  }
+}

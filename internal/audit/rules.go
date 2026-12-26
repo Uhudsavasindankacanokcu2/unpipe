@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/gitlab"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/wf"
 )
 
@@ -133,25 +134,56 @@ func DiscoverWorkflows(target string) ([]string, error) {
 		return []string{target}, nil
 	}
 	wfDir := filepath.Join(target, ".github", "workflows")
-	if st, err := os.Stat(wfDir); err == nil && st.IsDir() {
-		target = wfDir
-	}
 	var out []string
-	err = filepath.WalkDir(target, func(p string, d fs.DirEntry, werr error) error {
-		if werr != nil || d.IsDir() {
+	if st, err := os.Stat(wfDir); err == nil && st.IsDir() {
+		err = filepath.WalkDir(wfDir, func(p string, d fs.DirEntry, werr error) error {
+			if werr != nil || d.IsDir() {
+				return nil
+			}
+			low := strings.ToLower(d.Name())
+			if strings.HasSuffix(low, ".yml") || strings.HasSuffix(low, ".yaml") {
+				out = append(out, p)
+			}
 			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
-		low := strings.ToLower(d.Name())
-		if strings.HasSuffix(low, ".yml") || strings.HasSuffix(low, ".yaml") {
-			out = append(out, p)
+	}
+	// Also discover root .gitlab-ci.yml if present.
+	for _, glName := range []string{".gitlab-ci.yml", ".gitlab-ci.yaml"} {
+		glPath := filepath.Join(target, glName)
+		if st, err := os.Stat(glPath); err == nil && !st.IsDir() {
+			out = append(out, glPath)
 		}
-		return nil
-	})
+	}
+	if len(out) == 0 {
+		err = filepath.WalkDir(target, func(p string, d fs.DirEntry, werr error) error {
+			if werr != nil {
+				return nil
+			}
+			if d.IsDir() {
+				switch d.Name() {
+				case ".git", "node_modules", "vendor", "target", "dist":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			low := strings.ToLower(d.Name())
+			if strings.HasSuffix(low, ".yml") || strings.HasSuffix(low, ".yaml") {
+				out = append(out, p)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	sort.Strings(out)
-	return out, err
+	return out, nil
 }
 
-// AuditPath audits a single workflow YAML file or all workflows in a repository.
+// AuditPath audits a single workflow YAML file or all GitHub/GitLab CI workflows in a repository.
 func AuditPath(target string, opts Options) (Report, error) {
 	files, err := DiscoverWorkflows(target)
 	if err != nil {
@@ -166,6 +198,25 @@ func AuditPath(target string, opts Options) (Report, error) {
 		rel := f
 		if r, rerr := filepath.Rel(target, f); rerr == nil && !strings.HasPrefix(r, "..") {
 			rel = filepath.ToSlash(r)
+		}
+		base := strings.ToLower(filepath.Base(f))
+		if base == ".gitlab-ci.yml" || base == ".gitlab-ci.yaml" || strings.HasSuffix(base, ".gitlab-ci.yml") {
+			gfs, jobs := gitlab.AuditGitLabCI(rel, string(raw))
+			rep.WorkflowsScanned++
+			rep.JobsScanned += jobs
+			for _, gf := range gfs {
+				rep.Findings = append(rep.Findings, Finding{
+					RuleID:      gf.RuleID,
+					Severity:    gf.Severity,
+					File:        gf.File,
+					Line:        gf.Line,
+					Job:         gf.Job,
+					Title:       gf.Title,
+					Evidence:    gf.Evidence,
+					Remediation: gf.Remediation,
+				})
+			}
+			continue
 		}
 		parsed := wf.Parse(rel, string(raw))
 		rep.WorkflowsScanned++

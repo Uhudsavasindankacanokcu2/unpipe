@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "unpipe",
+  "description": "GitHub Actions and GitLab CI supply-chain auditor, least-privilege permissions generator, and SHA pinner.",
+  "owner": {
+    "name": "Berkan Sal",
+    "url": "https://github.com/Uhudsavasindankacanokcu2"
+  },
+  "plugins": [
+    {
+      "name": "unpipe",
+      "description": "Audit CI/CD workflows, pin action commit SHAs, check stale pins, and generate minimal permissions blocks.",
+      "source": "./",
+      "category": "security"
+    }
+  ]
+}

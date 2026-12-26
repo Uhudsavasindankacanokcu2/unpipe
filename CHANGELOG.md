@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-26
+
+- Added GitLab CI (`.gitlab-ci.yml`) exploit-chain auditing (`unpipe/gitlab-script-injection`, `unpipe/gitlab-curl-pipe-shell`, `unpipe/gitlab-unpinned-image`, `unpipe/gitlab-unprotected-secret-artifact`).
+- Added `unpipe pin --check-updates [--json]` to compare 40-char pinned action SHAs with `# <tag>` comments against current upstream tag SHAs.
+- Added stdio JSON-RPC 2.0 MCP server (`unpipe mcp`), `--github` workflow annotations, `.github/FUNDING.yml`, and multi-agent plugin manifests (`plugin.json`, `.claude-plugin`, `.codex-plugin`, `gemini-extension.json`, `plugin.yaml`, `skills/unpipe/SKILL.md`).
+
 ## 1.0.0 - 2026-12-26
 
 Initial release:

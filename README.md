@@ -4,7 +4,7 @@
   <img alt="unpipe" src="assets/logo-light.svg" width="460">
 </picture>
 
-Zero-dependency GitHub Actions supply-chain auditor, least-privilege `permissions:` generator, and surgical commit-SHA pinner. Single Go stdlib binary.
+Zero-dependency GitHub Actions & GitLab CI supply-chain auditor, least-privilege `permissions:` generator, and surgical commit-SHA pinner. Single Go stdlib binary.
 
 [![CI](https://github.com/Uhudsavasindankacanokcu2/unpipe/actions/workflows/ci.yml/badge.svg)](https://github.com/Uhudsavasindankacanokcu2/unpipe/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Uhudsavasindankacanokcu2/unpipe?style=flat)](https://github.com/Uhudsavasindankacanokcu2/unpipe/releases)
@@ -12,7 +12,7 @@ Zero-dependency GitHub Actions supply-chain auditor, least-privilege `permission
 [![Go](https://img.shields.io/badge/go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Security advisories](https://github.com/Uhudsavasindankacanokcu2/unpipe/security/advisories/new) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Security advisories](https://github.com/Uhudsavasindankacanokcu2/unpipe/security/advisories/new) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Sponsor](https://github.com/sponsors/Uhudsavasindankacanokcu2)
 
 <p align="center">
   <img src="assets/terminal.svg" alt="Verbatim unpipe test, audit, and perms output" width="880">
@@ -22,8 +22,8 @@ Zero-dependency GitHub Actions supply-chain auditor, least-privilege `permission
 
 Mutable action tags (`@v4`, `@main`), `pull_request_target` checkouts, and `${{ github.event.* }}` shell interpolation remain the fastest path to CI token theft and release tampering. `unpipe` audits `.github/workflows/*.yml` offline and pins mutable refs in place:
 
-1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 deterministic rules covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}` expression injection in `run:` and `github-script`, self-hosted runners on public PRs, mutable action branches/tags, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned `docker://` / `container:` images, external `secrets: inherit`, and missing `timeout-minutes:`.
-2. **Surgical comment-preserving SHA pinner (`unpipe pin`):** resolves `owner/repo@ref` via GitHub's git-ref API, peels annotated tag objects cleanly to their underlying 40-char commit SHA, and rewrites only the `uses:` line (`uses: softprops/action-gh-release@<sha> # v3`) without re-serializing your YAML or dropping comments.
+1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 GitHub Actions rules plus GitLab CI (`.gitlab-ci.yml`) checks covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}` and `$CI_MERGE_REQUEST_*` script injection, self-hosted runners on public PRs, mutable action branches/tags, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned container images, sensitive dotenv artifacts, external `secrets: inherit`, and missing `timeout-minutes:`.
+2. **Surgical comment-preserving SHA pinner & update checker (`unpipe pin`):** resolves `owner/repo@ref` via GitHub's git-ref API, peels annotated tag objects cleanly to their underlying 40-char commit SHA, rewrites only the `uses:` line (`uses: softprops/action-gh-release@<sha> # v3`), and checks existing SHA pins for newer tag commits via `unpipe pin --check-updates`.
 3. **Offline action lockfile (`unpipe lock` / `unpipe verify`):** writes `.unpipe.lock` and verifies every workflow action against pinned SHAs offline in CI.
 4. **Least-privilege permissions (`unpipe perms`):** inspects each job's `uses:` and `run:` commands to print minimal `GITHUB_TOKEN` `permissions:` YAML blocks.
 
@@ -48,15 +48,20 @@ go install github.com/Uhudsavasindankacanokcu2/unpipe/cmd/unpipe@latest
 ## Quick usage
 
 ```sh
-# Audit all workflows in the current repository
+# Audit all GitHub Actions and .gitlab-ci.yml pipelines in the current repository
 unpipe audit --fail-on high .
+unpipe audit --github --fail-on medium .
 
 # Export SARIF 2.1.0 for GitHub Code Scanning
 unpipe audit --sarif . > unpipe.sarif
 
-# Preview or write commit-SHA pins for third-party actions (add --include-official for actions/*)
+# Preview, write, or check commit-SHA pins against their commented upstream tag
 unpipe pin --dry-run .
 unpipe pin --write --lockfile .unpipe.lock .
+unpipe pin --check-updates .
+
+# Start stdio JSON-RPC 2.0 MCP server for AI coding agents
+unpipe mcp --dir .
 
 # Verify all workflow actions offline against .unpipe.lock
 unpipe verify --lockfile .unpipe.lock .

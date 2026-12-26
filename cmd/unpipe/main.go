@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/audit"
+	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/mcp"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/perms"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/pin"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/sarif"
@@ -27,11 +28,12 @@ var (
 const usageText = `unpipe - GitHub Actions supply-chain auditor, least-privilege permissions generator, and SHA pinner
 
 Usage:
-  unpipe audit [flags] [path]           Audit .github/workflows/*.yml for exploit chains & supply-chain risks
-  unpipe pin [flags] [path]             Resolve mutable action tags to commit SHAs preserving YAML comments
+  unpipe audit [flags] [path]           Audit GitHub Actions & .gitlab-ci.yml for exploit chains & supply-chain risks
+  unpipe pin [flags] [path]             Resolve mutable tags to SHAs or check pinned SHAs (--check-updates)
   unpipe perms [path]                   Generate minimal least-privilege permissions: blocks per workflow
   unpipe lock [--lockfile path] [path]  Write .unpipe.lock capturing all SHA-pinned workflow actions
   unpipe verify [--lockfile path] [path] Verify workflows offline against .unpipe.lock
+  unpipe mcp [--dir .]                  Start stdio JSON-RPC 2.0 MCP server
   unpipe test                           Run offline end-to-end verification suite
   unpipe version                        Print version
 
@@ -62,6 +64,8 @@ func main() {
 		err = cmdLock(os.Args[2:])
 	case "verify":
 		code, err = cmdVerify(os.Args[2:])
+	case "mcp":
+		err = cmdMCP(os.Args[2:])
 	case "test":
 		err = cmdTest()
 	case "version", "-v", "--version":
@@ -83,11 +87,12 @@ func main() {
 
 func cmdAudit(args []string) (int, error) {
 	fset := flag.NewFlagSet("audit", flag.ContinueOnError)
-	var asJSON, asSARIF, asMD, allowOfficial bool
+	var asJSON, asSARIF, asMD, asGitHub, allowOfficial bool
 	var failOn string
 	fset.BoolVar(&asJSON, "json", false, "output JSON report")
 	fset.BoolVar(&asSARIF, "sarif", false, "output SARIF 2.1.0 report")
 	fset.BoolVar(&asMD, "md", false, "output Markdown report")
+	fset.BoolVar(&asGitHub, "github", false, "output GitHub Actions workflow annotations")
 	fset.BoolVar(&allowOfficial, "allow-official-tags", false, "do not flag actions/* or github/* semver tags as low")
 	fset.StringVar(&failOn, "fail-on", "", "exit 1 when findings reach severity: critical, high, medium, low")
 	if err := fset.Parse(args); err != nil {
@@ -115,6 +120,18 @@ func cmdAudit(args []string) (int, error) {
 		_ = enc.Encode(rep)
 	case asMD:
 		fmt.Print(sarif.RenderMarkdown(rep))
+	case asGitHub:
+		for _, f := range rep.Findings {
+			lvl := "warning"
+			if audit.SeverityRank(f.Severity) >= audit.SeverityRank("high") {
+				lvl = "error"
+			}
+			line := f.Line
+			if line <= 0 {
+				line = 1
+			}
+			fmt.Printf("::%s file=%s,line=%d,title=%s::%s\n", lvl, f.File, line, f.RuleID, f.Title)
+		}
 	default:
 		status := "PASS"
 		if failOn != "" && rep.ExceedsThreshold(failOn) {
@@ -146,11 +163,13 @@ func cmdAudit(args []string) (int, error) {
 
 func cmdPin(args []string) error {
 	fset := flag.NewFlagSet("pin", flag.ContinueOnError)
-	var write, dryRun, includeOfficial bool
+	var write, dryRun, includeOfficial, checkUpdates, asJSON bool
 	var lockPath, apiURL string
 	fset.BoolVar(&write, "write", false, "write pinned SHAs back to workflow files in place")
 	fset.BoolVar(&dryRun, "dry-run", false, "preview resolved pins without modifying files")
 	fset.BoolVar(&includeOfficial, "include-official", false, "also pin actions/* and github/* tags")
+	fset.BoolVar(&checkUpdates, "check-updates", false, "check SHA-pinned actions against their commented tag for newer commits")
+	fset.BoolVar(&asJSON, "json", false, "output JSON when using --check-updates")
 	fset.StringVar(&lockPath, "lockfile", "", "optional .unpipe.lock output path")
 	fset.StringVar(&apiURL, "api-url", "", "GitHub API base URL override")
 	if err := fset.Parse(args); err != nil {
@@ -169,6 +188,43 @@ func cmdPin(args []string) error {
 		return err
 	}
 	resolver := pin.NewResolver(apiURL)
+
+	if checkUpdates {
+		var all []pin.UpdateStatus
+		for _, f := range files {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			ups, err := pin.CheckUpdates(f, string(raw), resolver.Resolve)
+			if err != nil {
+				return err
+			}
+			all = append(all, ups...)
+		}
+		if asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(all)
+		}
+		if len(all) == 0 {
+			fmt.Println("unpipe pin --check-updates: no SHA-pinned actions with # <tag> comments found.")
+			return nil
+		}
+		stale := 0
+		for _, u := range all {
+			if u.Outdated {
+				stale++
+				fmt.Printf("UPDATE_AVAILABLE  %s:%d  %s (%s)  %s -> %s\n",
+					u.File, u.Line, u.Action, u.Tag, u.CurrentSHA[:12], u.LatestSHA[:12])
+			} else {
+				fmt.Printf("UP_TO_DATE        %s:%d  %s (%s)  %s\n",
+					u.File, u.Line, u.Action, u.Tag, u.CurrentSHA[:12])
+			}
+		}
+		fmt.Printf("\nsummary: %d checked, %d outdated\n", len(all), stale)
+		return nil
+	}
 	totalPinned := 0
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
@@ -210,6 +266,15 @@ func cmdPin(args []string) error {
 		fmt.Printf("unpipe pin: wrote %s (%d entries)\n", lockPath, len(lf.Pins))
 	}
 	return nil
+}
+
+func cmdMCP(args []string) error {
+	fset := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	dir := fset.String("dir", ".", "default repository root")
+	if err := fset.Parse(args); err != nil {
+		return err
+	}
+	return mcp.Serve(*dir, version, os.Stdin, os.Stdout)
 }
 
 func cmdPerms(args []string) error {

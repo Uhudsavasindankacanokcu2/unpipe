@@ -1,0 +1,25 @@
+{
+  "name": "unpipe",
+  "version": "1.1.0",
+  "description": "GitHub Actions and GitLab CI exploit-chain auditor, least-privilege permissions generator, and SHA pinner.",
+  "author": {
+    "name": "Berkan Sal",
+    "url": "https://github.com/Uhudsavasindankacanokcu2"
+  },
+  "homepage": "https://github.com/Uhudsavasindankacanokcu2/unpipe",
+  "repository": "https://github.com/Uhudsavasindankacanokcu2/unpipe",
+  "license": "MIT",
+  "keywords": ["github-actions", "gitlab-ci", "supply-chain", "security", "mcp"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Unpipe",
+    "shortDescription": "CI/CD exploit-chain auditor and SHA pinner",
+    "longDescription": "Audit GitHub Actions and GitLab CI pipelines, generate least-privilege permissions, and pin immutable 40-char commit SHAs.",
+    "developerName": "Berkan Sal",
+    "category": "Security",
+    "capabilities": ["Skills", "MCP Server"],
+    "websiteURL": "https://github.com/Uhudsavasindankacanokcu2/unpipe",
+    "brandColor": "#2563eb",
+    "logo": "./assets/logo.png"
+  }
+}

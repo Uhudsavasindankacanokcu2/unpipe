@@ -28,6 +28,62 @@ type PinRecord struct {
 	SHA    string `json:"sha"`
 }
 
+// UpdateStatus reports whether a SHA-pinned action matches its annotated upstream tag.
+type UpdateStatus struct {
+	File       string `json:"file"`
+	Line       int    `json:"line"`
+	Action     string `json:"action"`
+	Tag        string `json:"tag"`
+	CurrentSHA string `json:"current_sha"`
+	LatestSHA  string `json:"latest_sha"`
+	Outdated   bool   `json:"outdated"`
+}
+
+var tagCommentRe = regexp.MustCompile(`#\s*([A-Za-z0-9._/-]+)`)
+
+// CheckUpdates inspects SHA-pinned `uses: owner/repo@<40-hex> # <tag>` lines and
+// compares each pinned commit SHA against the current upstream SHA of `<tag>`.
+func CheckUpdates(file, content string, resolve func(repoSlug, ref string) (string, error)) ([]UpdateStatus, error) {
+	lines := strings.Split(content, "\n")
+	var out []UpdateStatus
+	for i, line := range lines {
+		m := usesLine.FindStringSubmatch(line)
+		if len(m) != 6 {
+			continue
+		}
+		rawUses, trail := m[3], m[5]
+		repoSlug, subpath, ref, ok := ParseActionRef(rawUses)
+		if !ok || !sha40Re.MatchString(strings.ToLower(ref)) {
+			continue
+		}
+		cm := tagCommentRe.FindStringSubmatch(trail)
+		if len(cm) < 2 {
+			continue
+		}
+		tag := cm[1]
+		latest, err := resolve(repoSlug, tag)
+		if err != nil {
+			return nil, fmt.Errorf("%s:%d %s@%s: %w", file, i+1, repoSlug, tag, err)
+		}
+		action := repoSlug
+		if subpath != "" {
+			action += "/" + subpath
+		}
+		cur := strings.ToLower(ref)
+		lat := strings.ToLower(latest)
+		out = append(out, UpdateStatus{
+			File:       file,
+			Line:       i + 1,
+			Action:     action,
+			Tag:        tag,
+			CurrentSHA: cur,
+			LatestSHA:  lat,
+			Outdated:   cur != lat,
+		})
+	}
+	return out, nil
+}
+
 // Lockfile pins all workflow action references offline for drift verification.
 type Lockfile struct {
 	Version   int         `json:"version"`

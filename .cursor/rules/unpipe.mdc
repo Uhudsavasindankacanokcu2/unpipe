@@ -1,0 +1,9 @@
+---
+description: Audit GitHub Actions and GitLab CI workflows and pin immutable commit SHAs with unpipe
+alwaysApply: false
+---
+
+# unpipe workflow
+
+1. Run `unpipe audit --fail-on medium .` after editing `.github/workflows/*.yml` or `.gitlab-ci.yml`.
+2. Run `unpipe pin --include-official --write .` to pin action tags to immutable 40-char commit SHAs.
