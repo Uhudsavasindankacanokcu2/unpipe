@@ -7,22 +7,22 @@ class Unpipe < Formula
   on_macos do
     on_arm do
       url "https://github.com/Uhudsavasindankacanokcu2/unpipe/releases/download/v#{version}/unpipe_#{version}_darwin_arm64.tar.gz"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256 "72e2d0b0bc1e4219ca81b1df0d4468eef483271e42ab6d682250fff79c6f4b5a"
     end
     on_intel do
       url "https://github.com/Uhudsavasindankacanokcu2/unpipe/releases/download/v#{version}/unpipe_#{version}_darwin_amd64.tar.gz"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256 "9cf44703be0a88136c0c692ed8cf7caf23126a5ce62441b4d8d512170baebd74"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/Uhudsavasindankacanokcu2/unpipe/releases/download/v#{version}/unpipe_#{version}_linux_arm64.tar.gz"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256 "9b2c12d14d71b3fa0ad7ffb4d48e834190c2fcbe2648ada34f2158dca709c790"
     end
     on_intel do
       url "https://github.com/Uhudsavasindankacanokcu2/unpipe/releases/download/v#{version}/unpipe_#{version}_linux_amd64.tar.gz"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256 "4f3b5cb7523982ffd2b5acf9c0097110028034bc1c02ecd2c7a10ba36a3a76e6"
     end
   end
 
