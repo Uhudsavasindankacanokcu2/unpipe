@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible bug, parser edge case, or false positive in unpipe
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: "unpipe version"
+      placeholder: "e.g. 1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: "Minimal workflow YAML reproduction"
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: "Actual vs expected output"
+    validations:
+      required: true

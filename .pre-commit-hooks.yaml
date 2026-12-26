@@ -1,0 +1,5 @@
+- id: unpipe-audit
+  name: unpipe GitHub Actions supply-chain audit
+  entry: unpipe audit --fail-on high .
+  language: system
+  pass_filenames: false

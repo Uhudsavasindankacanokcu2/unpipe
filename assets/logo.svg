@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="up_bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a0d12"/>
+      <stop offset="100%" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="up_rose" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <linearGradient id="up_steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#up_bg)" stroke="#881337" stroke-width="2.5"/>
+  <!-- Main hardened pipeline rail -->
+  <line x1="22" y1="64" x2="106" y2="64" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+  <line x1="22" y1="64" x2="64" y2="64" stroke="url(#up_steel)" stroke-width="5" stroke-linecap="round"/>
+  <!-- Severed untrusted PR injection branch (top) -->
+  <path d="M36 64 C46 42, 54 32, 74 30" fill="none" stroke="#F43F5E" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="6 5"/>
+  <line x1="66" y1="22" x2="82" y2="38" stroke="#FDA4AF" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="82" y1="22" x2="66" y2="38" stroke="#FDA4AF" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Upstream node -->
+  <circle cx="28" cy="64" r="9" fill="#0f172a" stroke="#38BDF8" stroke-width="3"/>
+  <!-- Immutable SHA-pin hexagonal anchor (center-right) -->
+  <polygon points="78,42 96,52 96,76 78,86 60,76 60,52" fill="url(#up_rose)" stroke="#FFE4E6" stroke-width="2.2"/>
+  <circle cx="78" cy="64" r="6" fill="#0f172a"/>
+  <!-- Verified hash bars (bottom) -->
+  <rect x="26" y="94" width="24" height="6" rx="3" fill="#38BDF8" opacity="0.85"/>
+  <rect x="56" y="94" width="46" height="6" rx="3" fill="#FB7185" opacity="0.9"/>
+
+</svg>

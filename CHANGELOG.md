@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.0.0 - 2026-12-26
+
+Initial release:
+- Pure-Go line-accurate GitHub Actions workflow YAML parser (`internal/wf`) with zero external dependencies.
+- 11 static CI/CD security rules catching `pull_request_target`/`workflow_run` pwn-requests, `${{ github.event.* }}` expression injection, self-hosted runners on public PRs, mutable action tags/branches, `permissions: write-all` / missing `permissions:`, `$GITHUB_ENV`/`$GITHUB_PATH` injection, untrusted `workflow_run` artifact downloads, `curl | sh`, unpinned container images, `secrets: inherit` on external reusable workflows, and missing `timeout-minutes:`.
+- `unpipe pin [--write|--dry-run]` peeling annotated git tag objects cleanly to 40-character commit SHAs and rewriting `uses:` lines surgically while preserving YAML formatting and `# vX` comments.
+- Offline `.unpipe.lock` generation and verification (`unpipe lock` / `unpipe verify`), least-privilege `permissions:` suggestion (`unpipe perms`), SARIF 2.1.0 / JSON / Markdown output, GitHub Action, pre-commit hook, Dockerfile, and Homebrew formula.

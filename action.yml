@@ -1,0 +1,34 @@
+name: unpipe audit
+description: Audit GitHub Actions workflows for pwn-requests, expression injection, excessive permissions, and mutable action tags
+branding:
+  icon: lock
+  color: red
+
+inputs:
+  path:
+    description: Repository or workflow file path
+    default: "."
+  fail-on:
+    description: Minimum severity to fail on (critical, high, medium, low)
+    default: "high"
+  sarif-out:
+    description: Optional SARIF 2.1.0 output path
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version: "1.24"
+        cache: false
+    - name: Build and run unpipe
+      shell: bash
+      run: |
+        set -eu
+        go build -trimpath -o /tmp/unpipe "${{ github.action_path }}/cmd/unpipe"
+        if [ -n "${{ inputs.sarif-out }}" ]; then
+          /tmp/unpipe audit --sarif --fail-on "${{ inputs.fail-on }}" "${{ inputs.path }}" > "${{ inputs.sarif-out }}"
+        else
+          /tmp/unpipe audit --fail-on "${{ inputs.fail-on }}" "${{ inputs.path }}"
+        fi

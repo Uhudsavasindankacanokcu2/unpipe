@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose a new workflow security rule or pinning capability
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "CI/CD risk or workflow pattern"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed behavior"
+    validations:
+      required: true
