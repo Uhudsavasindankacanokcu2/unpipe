@@ -79,7 +79,7 @@ func handle(defaultDir, version string, req rpcRequest) rpcResponse {
 			"tools": []map[string]any{
 				{
 					"name":        "unpipe_audit",
-					"description": "Audit GitHub Actions workflows and .gitlab-ci.yml pipelines for exploit chains, script injection, and unpinned actions.",
+					"description": "Audit GitHub Actions workflows, .gitlab-ci.yml, and azure-pipelines.yml pipelines for exploit chains, script injection, and unpinned actions.",
 					"inputSchema": map[string]any{
 						"type": "object",
 						"properties": map[string]any{

@@ -84,6 +84,53 @@ func CheckUpdates(file, content string, resolve func(repoSlug, ref string) (stri
 	return out, nil
 }
 
+// UpgradeOutdatedPins rewrites outdated 40-char SHA pins in place to the latest resolved commit
+// for their commented `# <tag>`, preserving exact indentation, quoting, and comments.
+func UpgradeOutdatedPins(file, content string, resolve func(repoSlug, ref string) (string, error)) (string, []UpdateStatus, error) {
+	lines := strings.Split(content, "\n")
+	var out []UpdateStatus
+	for i, line := range lines {
+		m := usesLine.FindStringSubmatch(line)
+		if len(m) != 6 {
+			continue
+		}
+		prefix, q1, rawUses, q2, trail := m[1], m[2], m[3], m[4], m[5]
+		repoSlug, subpath, ref, ok := ParseActionRef(rawUses)
+		if !ok || !sha40Re.MatchString(strings.ToLower(ref)) {
+			continue
+		}
+		cm := tagCommentRe.FindStringSubmatch(trail)
+		if len(cm) < 2 {
+			continue
+		}
+		tag := cm[1]
+		latest, err := resolve(repoSlug, tag)
+		if err != nil {
+			return "", nil, fmt.Errorf("%s:%d %s@%s: %w", file, i+1, repoSlug, tag, err)
+		}
+		action := repoSlug
+		if subpath != "" {
+			action += "/" + subpath
+		}
+		cur := strings.ToLower(ref)
+		lat := strings.ToLower(latest)
+		st := UpdateStatus{
+			File:       file,
+			Line:       i + 1,
+			Action:     action,
+			Tag:        tag,
+			CurrentSHA: cur,
+			LatestSHA:  lat,
+			Outdated:   cur != lat,
+		}
+		if st.Outdated {
+			lines[i] = prefix + q1 + action + "@" + lat + q2 + trail
+		}
+		out = append(out, st)
+	}
+	return strings.Join(lines, "\n"), out, nil
+}
+
 // Lockfile pins all workflow action references offline for drift verification.
 type Lockfile struct {
 	Version   int         `json:"version"`

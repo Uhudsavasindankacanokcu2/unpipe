@@ -22,8 +22,8 @@ Zero-dependency GitHub Actions & GitLab CI supply-chain auditor, least-privilege
 
 Mutable action tags (`@v4`, `@main`), `pull_request_target` checkouts, and `${{ github.event.* }}` shell interpolation remain the fastest path to CI token theft and release tampering. `unpipe` audits `.github/workflows/*.yml` offline and pins mutable refs in place:
 
-1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 GitHub Actions rules plus GitLab CI (`.gitlab-ci.yml`) checks covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}` and `$CI_MERGE_REQUEST_*` script injection, self-hosted runners on public PRs, mutable action branches/tags, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned container images, sensitive dotenv artifacts, external `secrets: inherit`, and missing `timeout-minutes:`.
-2. **Surgical comment-preserving SHA pinner & update checker (`unpipe pin`):** resolves `owner/repo@ref` via GitHub's git-ref API, peels annotated tag objects cleanly to their underlying 40-char commit SHA, rewrites only the `uses:` line (`uses: softprops/action-gh-release@<sha> # v3`), and checks existing SHA pins for newer tag commits via `unpipe pin --check-updates`.
+1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 GitHub Actions rules plus GitLab CI (`.gitlab-ci.yml`) and Azure Pipelines (`azure-pipelines.yml`) checks covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}`, `$CI_MERGE_REQUEST_*`, and `$(Build.SourceBranchName)` script injection, self-hosted runners on public PRs, mutable action branches/tags and unpinned Azure tasks, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned container images, sensitive dotenv artifacts, external `secrets: inherit`, and missing `timeout-minutes:`.
+2. **Surgical comment-preserving SHA pinner, update checker & upgrader (`unpipe pin`):** resolves `owner/repo@ref` via GitHub's git-ref API, peels annotated tag objects cleanly to their underlying 40-char commit SHA, rewrites only the `uses:` line (`uses: softprops/action-gh-release@<sha> # v3`), checks existing SHA pins via `unpipe pin --check-updates`, and upgrades outdated pins in place via `unpipe pin --upgrade --write`.
 3. **Offline action lockfile (`unpipe lock` / `unpipe verify`):** writes `.unpipe.lock` and verifies every workflow action against pinned SHAs offline in CI.
 4. **Least-privilege permissions (`unpipe perms`):** inspects each job's `uses:` and `run:` commands to print minimal `GITHUB_TOKEN` `permissions:` YAML blocks.
 
@@ -55,10 +55,11 @@ unpipe audit --github --fail-on medium .
 # Export SARIF 2.1.0 for GitHub Code Scanning
 unpipe audit --sarif . > unpipe.sarif
 
-# Preview, write, or check commit-SHA pins against their commented upstream tag
+# Preview, write, check, or upgrade commit-SHA pins against their commented upstream tag
 unpipe pin --dry-run .
 unpipe pin --write --lockfile .unpipe.lock .
 unpipe pin --check-updates .
+unpipe pin --upgrade --write .
 
 # Start stdio JSON-RPC 2.0 MCP server for AI coding agents
 unpipe mcp --dir .

@@ -1,5 +1,5 @@
 name: unpipe
-version: 1.1.0
+version: 1.2.0
 description: GitHub Actions and GitLab CI exploit-chain auditor, least-privilege permissions generator, and SHA pinner.
 skills:
   - skills/unpipe

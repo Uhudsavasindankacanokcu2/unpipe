@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/azure"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/gitlab"
 	"github.com/Uhudsavasindankacanokcu2/unpipe/internal/wf"
 )
@@ -150,12 +151,25 @@ func DiscoverWorkflows(target string) ([]string, error) {
 			return nil, err
 		}
 	}
-	// Also discover root .gitlab-ci.yml if present.
-	for _, glName := range []string{".gitlab-ci.yml", ".gitlab-ci.yaml"} {
-		glPath := filepath.Join(target, glName)
-		if st, err := os.Stat(glPath); err == nil && !st.IsDir() {
-			out = append(out, glPath)
+	// Also discover root .gitlab-ci.yml and Azure Pipelines files if present.
+	for _, ciName := range []string{".gitlab-ci.yml", ".gitlab-ci.yaml", "azure-pipelines.yml", "azure-pipelines.yaml"} {
+		ciPath := filepath.Join(target, ciName)
+		if st, err := os.Stat(ciPath); err == nil && !st.IsDir() {
+			out = append(out, ciPath)
 		}
+	}
+	azDir := filepath.Join(target, ".azure-pipelines")
+	if st, err := os.Stat(azDir); err == nil && st.IsDir() {
+		_ = filepath.WalkDir(azDir, func(p string, d fs.DirEntry, werr error) error {
+			if werr != nil || d.IsDir() {
+				return nil
+			}
+			low := strings.ToLower(d.Name())
+			if strings.HasSuffix(low, ".yml") || strings.HasSuffix(low, ".yaml") {
+				out = append(out, p)
+			}
+			return nil
+		})
 	}
 	if len(out) == 0 {
 		err = filepath.WalkDir(target, func(p string, d fs.DirEntry, werr error) error {
@@ -214,6 +228,24 @@ func AuditPath(target string, opts Options) (Report, error) {
 					Title:       gf.Title,
 					Evidence:    gf.Evidence,
 					Remediation: gf.Remediation,
+				})
+			}
+			continue
+		}
+		if azure.IsAzurePipelineFile(rel) {
+			afs, jobs := azure.AuditAzurePipelines(rel, string(raw))
+			rep.WorkflowsScanned++
+			rep.JobsScanned += jobs
+			for _, af := range afs {
+				rep.Findings = append(rep.Findings, Finding{
+					RuleID:      af.RuleID,
+					Severity:    af.Severity,
+					File:        af.File,
+					Line:        af.Line,
+					Job:         af.Job,
+					Title:       af.Title,
+					Evidence:    af.Evidence,
+					Remediation: af.Remediation,
 				})
 			}
 			continue

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-12-27
+
+- Added zero-dependency Azure Pipelines (`azure-pipelines.yml`, `azure-pipelines.yaml`, `.azure-pipelines/*.yml`) security auditing (`internal/azure`): detects untrusted macro script injection (`AZP-SCRIPT-INJECTION`), unpinned third-party tasks/repository refs (`AZP-UNPINNED-TASK`), and unfiltered PR secret exposure (`AZP-PR-SECRETS`) (`Closes #3`).
+- Added `unpipe pin --upgrade [--write]` (`pin.UpgradeOutdatedPins`) to rewrite outdated 40-char commit SHA pins in place to the latest resolved commit for their `# <tag>` comment (`Closes #4`).
+
 ## 1.1.0 - 2026-12-26
 
 - Added GitLab CI (`.gitlab-ci.yml`) exploit-chain auditing (`unpipe/gitlab-script-injection`, `unpipe/gitlab-curl-pipe-shell`, `unpipe/gitlab-unpinned-image`, `unpipe/gitlab-unprotected-secret-artifact`).

@@ -28,8 +28,8 @@ var (
 const usageText = `unpipe - GitHub Actions supply-chain auditor, least-privilege permissions generator, and SHA pinner
 
 Usage:
-  unpipe audit [flags] [path]           Audit GitHub Actions & .gitlab-ci.yml for exploit chains & supply-chain risks
-  unpipe pin [flags] [path]             Resolve mutable tags to SHAs or check pinned SHAs (--check-updates)
+  unpipe audit [flags] [path]           Audit GitHub Actions, .gitlab-ci.yml & azure-pipelines.yml for exploit chains
+  unpipe pin [flags] [path]             Pin mutable tags to SHAs, check updates (--check-updates), or upgrade pins (--upgrade --write)
   unpipe perms [path]                   Generate minimal least-privilege permissions: blocks per workflow
   unpipe lock [--lockfile path] [path]  Write .unpipe.lock capturing all SHA-pinned workflow actions
   unpipe verify [--lockfile path] [path] Verify workflows offline against .unpipe.lock
@@ -163,13 +163,14 @@ func cmdAudit(args []string) (int, error) {
 
 func cmdPin(args []string) error {
 	fset := flag.NewFlagSet("pin", flag.ContinueOnError)
-	var write, dryRun, includeOfficial, checkUpdates, asJSON bool
+	var write, dryRun, includeOfficial, checkUpdates, upgrade, asJSON bool
 	var lockPath, apiURL string
 	fset.BoolVar(&write, "write", false, "write pinned SHAs back to workflow files in place")
 	fset.BoolVar(&dryRun, "dry-run", false, "preview resolved pins without modifying files")
 	fset.BoolVar(&includeOfficial, "include-official", false, "also pin actions/* and github/* tags")
 	fset.BoolVar(&checkUpdates, "check-updates", false, "check SHA-pinned actions against their commented tag for newer commits")
-	fset.BoolVar(&asJSON, "json", false, "output JSON when using --check-updates")
+	fset.BoolVar(&upgrade, "upgrade", false, "rewrite outdated 40-char SHA pins to the latest commit for their # <tag> comment")
+	fset.BoolVar(&asJSON, "json", false, "output JSON when using --check-updates or --upgrade")
 	fset.StringVar(&lockPath, "lockfile", "", "optional .unpipe.lock output path")
 	fset.StringVar(&apiURL, "api-url", "", "GitHub API base URL override")
 	if err := fset.Parse(args); err != nil {
@@ -188,6 +189,63 @@ func cmdPin(args []string) error {
 		return err
 	}
 	resolver := pin.NewResolver(apiURL)
+
+	if upgrade {
+		var all []pin.UpdateStatus
+		upgradedCount := 0
+		for _, f := range files {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			updated, ups, err := pin.UpgradeOutdatedPins(f, string(raw), resolver.Resolve)
+			if err != nil {
+				return err
+			}
+			fileChanged := false
+			for _, u := range ups {
+				if u.Outdated {
+					fileChanged = true
+					upgradedCount++
+				}
+			}
+			if fileChanged && write && !dryRun {
+				if err := os.WriteFile(f, []byte(updated), 0o644); err != nil {
+					return err
+				}
+			}
+			all = append(all, ups...)
+		}
+		if lockPath != "" && write && !dryRun && upgradedCount > 0 {
+			lf, err := pin.BuildLockFromDir(target)
+			if err != nil {
+				return err
+			}
+			if err := pin.SaveLock(lockPath, lf); err != nil {
+				return err
+			}
+		}
+		if asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(all)
+		}
+		for _, u := range all {
+			if u.Outdated {
+				verb := "WOULD_UPGRADE"
+				if write && !dryRun {
+					verb = "UPGRADED"
+				}
+				fmt.Printf("%-14s %s:%d  %s (%s)  %s -> %s\n",
+					verb, u.File, u.Line, u.Action, u.Tag, u.CurrentSHA[:12], u.LatestSHA[:12])
+			} else {
+				fmt.Printf("%-14s %s:%d  %s (%s)  %s\n",
+					"UP_TO_DATE", u.File, u.Line, u.Action, u.Tag, u.CurrentSHA[:12])
+			}
+		}
+		fmt.Printf("\nsummary: %d checked, %d outdated\n", len(all), upgradedCount)
+		return nil
+	}
 
 	if checkUpdates {
 		var all []pin.UpdateStatus
@@ -442,8 +500,24 @@ jobs:
 		return errors.New("permissions inference self-test failed")
 	}
 
-	fmt.Printf("ok  rules: pwn-request, expr injection, self-hosted, GITHUB_ENV, curl|sh, permissions verified\n")
-	fmt.Printf("ok  pinner: annotated git tag peeling + comment-preserving SHA rewrite verified\n")
+	// 5. Outdated pin --upgrade rewrite check.
+	staleYAML := "jobs:\n  rel:\n    steps:\n      - uses: softprops/action-gh-release@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v3\n"
+	upgradedYAML, ups, err := pin.UpgradeOutdatedPins("rel.yml", staleYAML, res.Resolve)
+	if err != nil || len(ups) != 1 || !ups[0].Outdated || !strings.Contains(upgradedYAML, commitSHA+" # v3") {
+		return fmt.Errorf("pin --upgrade self-test failed: err=%v ups=%+v", err, ups)
+	}
+
+	// 6. Azure Pipelines script injection check.
+	azDir, _ := os.MkdirTemp("", "unpipe-azp-*")
+	defer os.RemoveAll(azDir)
+	_ = os.WriteFile(filepath.Join(azDir, "azure-pipelines.yml"), []byte("pr:\n  - \"*\"\nsteps:\n  - bash: echo $(Build.SourceBranchName)\n"), 0o600)
+	azRep, err := audit.AuditPath(azDir, audit.Options{})
+	if err != nil || len(azRep.Findings) == 0 || azRep.Findings[0].RuleID != "AZP-SCRIPT-INJECTION" {
+		return fmt.Errorf("azure pipelines self-test failed: err=%v rep=%+v", err, azRep)
+	}
+
+	fmt.Printf("ok  rules: pwn-request, expr injection, self-hosted, GITHUB_ENV, curl|sh, permissions, Azure Pipelines verified\n")
+	fmt.Printf("ok  pinner: annotated git tag peeling + comment-preserving SHA rewrite + --upgrade verified\n")
 	fmt.Printf("ok  lockfile: offline .unpipe.lock build and drift verification verified\n")
 	fmt.Printf("ok  perms: least-privilege GITHUB_TOKEN scope inference verified\n")
 	fmt.Printf("ok  elapsed: %s\n", time.Since(start).Round(time.Microsecond))
