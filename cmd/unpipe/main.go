@@ -28,7 +28,7 @@ var (
 const usageText = `unpipe - GitHub Actions supply-chain auditor, least-privilege permissions generator, and SHA pinner
 
 Usage:
-  unpipe audit [flags] [path]           Audit GitHub Actions & .gitlab-ci.yml for exploit chains & supply-chain risks
+  unpipe audit [flags] [path]           Audit GitHub Actions, GitLab CI & Azure Pipelines for exploit chains & supply-chain risks
   unpipe pin [flags] [path]             Resolve mutable tags to SHAs or check pinned SHAs (--check-updates)
   unpipe perms [path]                   Generate minimal least-privilege permissions: blocks per workflow
   unpipe lock [--lockfile path] [path]  Write .unpipe.lock capturing all SHA-pinned workflow actions

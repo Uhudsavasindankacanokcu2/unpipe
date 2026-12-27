@@ -78,6 +78,7 @@ func FuzzParseWorkflow(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data string) {
 		w := wf.Parse("fuzz.yml", data)
 		_, _ = AuditWorkflow(w, Options{})
+		_, _ = auditAzurePipeline("azure-pipelines.yml", data)
 	})
 }
 

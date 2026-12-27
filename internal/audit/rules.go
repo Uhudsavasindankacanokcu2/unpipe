@@ -183,11 +183,31 @@ func DiscoverWorkflows(target string) ([]string, error) {
 	return out, nil
 }
 
-// AuditPath audits a single workflow YAML file or all GitHub/GitLab CI workflows in a repository.
+// AuditPath audits a single workflow YAML file or GitHub/GitLab/Azure Pipelines workflows in a repository.
 func AuditPath(target string, opts Options) (Report, error) {
 	files, err := DiscoverWorkflows(target)
 	if err != nil {
 		return Report{}, err
+	}
+	// Azure discovery is audit-only; pin/lock/perms continue to use their
+	// existing GitHub workflow discovery unchanged.
+	if info, err := os.Stat(target); err == nil && info.IsDir() {
+		for _, name := range []string{"azure-pipelines.yml", "azure-pipelines.yaml"} {
+			p := filepath.Join(target, name)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				found := false
+				for _, f := range files {
+					if filepath.Clean(f) == filepath.Clean(p) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					files = append(files, p)
+				}
+			}
+		}
+		sort.Strings(files)
 	}
 	rep := Report{Target: target}
 	for _, f := range files {
@@ -200,6 +220,16 @@ func AuditPath(target string, opts Options) (Report, error) {
 			rel = filepath.ToSlash(r)
 		}
 		base := strings.ToLower(filepath.Base(f))
+		if isAzurePipeline(base) {
+			if rel == "." {
+				rel = filepath.Base(f)
+			}
+			afs, jobs := auditAzurePipeline(rel, string(raw))
+			rep.WorkflowsScanned++
+			rep.JobsScanned += jobs
+			rep.Findings = append(rep.Findings, afs...)
+			continue
+		}
 		if base == ".gitlab-ci.yml" || base == ".gitlab-ci.yaml" || strings.HasSuffix(base, ".gitlab-ci.yml") {
 			gfs, jobs := gitlab.AuditGitLabCI(rel, string(raw))
 			rep.WorkflowsScanned++

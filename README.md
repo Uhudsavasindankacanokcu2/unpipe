@@ -4,7 +4,7 @@
   <img alt="unpipe" src="assets/logo-light.svg" width="460">
 </picture>
 
-Zero-dependency GitHub Actions & GitLab CI supply-chain auditor, least-privilege `permissions:` generator, and surgical commit-SHA pinner. Single Go stdlib binary.
+Zero-dependency GitHub Actions, GitLab CI & Azure Pipelines supply-chain auditor, least-privilege `permissions:` generator, and surgical commit-SHA pinner. Single Go stdlib binary.
 
 [![CI](https://github.com/Uhudsavasindankacanokcu2/unpipe/actions/workflows/ci.yml/badge.svg)](https://github.com/Uhudsavasindankacanokcu2/unpipe/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Uhudsavasindankacanokcu2/unpipe?style=flat)](https://github.com/Uhudsavasindankacanokcu2/unpipe/releases)
@@ -22,7 +22,7 @@ Zero-dependency GitHub Actions & GitLab CI supply-chain auditor, least-privilege
 
 Mutable action tags (`@v4`, `@main`), `pull_request_target` checkouts, and `${{ github.event.* }}` shell interpolation remain the fastest path to CI token theft and release tampering. `unpipe` audits `.github/workflows/*.yml` offline and pins mutable refs in place:
 
-1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 GitHub Actions rules plus GitLab CI (`.gitlab-ci.yml`) checks covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}` and `$CI_MERGE_REQUEST_*` script injection, self-hosted runners on public PRs, mutable action branches/tags, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned container images, sensitive dotenv artifacts, external `secrets: inherit`, and missing `timeout-minutes:`.
+1. **Exploit-chain & supply-chain audit (`unpipe audit`):** 11 GitHub Actions rules plus GitLab CI (`.gitlab-ci.yml`) checks covering `pull_request_target` / `workflow_run` pwn-request checkouts, `${{ github.event.* }}` and `$CI_MERGE_REQUEST_*` script injection, self-hosted runners on public PRs, mutable action branches/tags, `write-all` or missing `permissions:`, `$GITHUB_ENV` / `$GITHUB_PATH` injection, untrusted `workflow_run` artifacts, `curl | sh`, unpinned container images, sensitive dotenv artifacts, external `secrets: inherit`, and missing `timeout-minutes:`. Azure Pipelines (`azure-pipelines.yml` / `.yaml`) additionally checks direct `script`, `bash`, `pwsh`, and `powershell` steps for branch metadata interpolated into script source. This static rule does not expand templates or arbitrary task inputs.
 2. **Surgical comment-preserving SHA pinner & update checker (`unpipe pin`):** resolves `owner/repo@ref` via GitHub's git-ref API, peels annotated tag objects cleanly to their underlying 40-char commit SHA, rewrites only the `uses:` line (`uses: softprops/action-gh-release@<sha> # v3`), and checks existing SHA pins for newer tag commits via `unpipe pin --check-updates`.
 3. **Offline action lockfile (`unpipe lock` / `unpipe verify`):** writes `.unpipe.lock` and verifies every workflow action against pinned SHAs offline in CI.
 4. **Least-privilege permissions (`unpipe perms`):** inspects each job's `uses:` and `run:` commands to print minimal `GITHUB_TOKEN` `permissions:` YAML blocks.
@@ -48,7 +48,7 @@ go install github.com/Uhudsavasindankacanokcu2/unpipe/cmd/unpipe@latest
 ## Quick usage
 
 ```sh
-# Audit all GitHub Actions and .gitlab-ci.yml pipelines in the current repository
+# Audit GitHub Actions, .gitlab-ci.yml, and azure-pipelines.yml in the current repository
 unpipe audit --fail-on high .
 unpipe audit --github --fail-on medium .
 
